@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#12161f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>Карта истории</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%2312161f'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%97%BA%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href='data:application/manifest+json,{"name":"Карта истории","short_name":"Карта","start_url":".","display":"standalone","orientation":"portrait","background_color":"%2312161f","theme_color":"%2312161f"}'>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#12161f;color:#e7ecf3;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;overflow:hidden;user-select:none;touch-action:none}
+button{font-family:inherit}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:50;padding:20px}
+#menu h1{font-size:26px;margin:0 0 6px;color:#9fd3ff}
+#menu .sub{color:#5f7080;font-size:12px;text-align:center;margin-bottom:10px}
+.mbtn{min-width:260px;padding:14px 18px;font-size:17px;border:1px solid #2c3648;border-radius:12px;background:#1b2331;color:#e7ecf3;cursor:pointer}
+.mbtn:active{background:#24304a}
+#app{position:fixed;inset:0;display:none}
+#stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
+#world{position:absolute;left:0;top:0;width:6000px;height:6000px;transform-origin:0 0;background-color:#1a2230;background-image:radial-gradient(#263043 1.4px,transparent 1.4px);background-size:46px 46px}
+.char{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:3px solid #57c7ff;background-color:#22303f;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:18px;box-shadow:0 0 10px rgba(0,0,0,.5)}
+.char .cname{position:absolute;top:66px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;text-shadow:0 1px 3px #000}
+.loc-card{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border:2px solid #6ee7a0;border-radius:8px;background-color:#22303f;background-size:cover;background-position:center;box-shadow:0 0 10px rgba(0,0,0,.5)}
+.loc-card .lname{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;text-shadow:0 1px 3px #000}
+#arrows{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.arrow-label{position:absolute;transform:translate(-50%,-50%);background:rgba(10,14,22,.92);border:1px solid #57a6ff;border-radius:8px;padding:3px 8px;font-size:12px;white-space:nowrap;pointer-events:auto;cursor:pointer}
+.bar{position:absolute;z-index:10;display:flex;gap:8px}
+#topbar{top:10px;left:10px;right:10px}
+#topbar .sp{flex:1}
+.tbtn{padding:9px 12px;border:1px solid #2c3648;border-radius:10px;background:rgba(20,27,40,.9);color:#e7ecf3;font-size:14px;cursor:pointer}
+.tbtn:active{background:#2a3a55}
+#rightbar{right:12px;top:50%;transform:translateY(-50%);flex-direction:column}
+.rbtn{width:52px;height:52px;border-radius:50%;border:1px solid #2c3648;background:rgba(20,27,40,.9);color:#e7ecf3;font-size:20px;cursor:pointer}
+.rbtn.active{background:#57c7ff;color:#06222f;border-color:#57c7ff}
+#addchar{position:absolute;left:14px;top:150px;width:56px;height:56px;border-radius:50%;border:2px solid #57c7ff;background:#57c7ff;color:#06222f;font-size:30px;cursor:pointer;z-index:10}
+#zoombar{position:absolute;right:12px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:10}
+#hint{position:absolute;bottom:14px;left:10px;right:10px;text-align:center;color:#8fa3b3;font-size:13px;pointer-events:none;z-index:10}
+.ovl{position:fixed;inset:0;background:rgba(4,8,14,.78);display:none;align-items:center;justify-content:center;z-index:100;padding:12px}
+.ovl.show{display:flex}
+.dlg{background:#161d2a;border:1px solid #2c3648;border-radius:14px;padding:16px;width:100%;max-width:420px;max-height:88vh;overflow:auto}
+.dlg h3{margin:0 0 12px;font-size:17px}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}
+.lbl{flex:0 0 92px;color:#8fa3b3;font-size:13px}
+.inp{flex:1;min-width:0;padding:8px;border:1px solid #2c3648;border-radius:8px;background:#0d1220;color:#e7ecf3;font-size:14px}
+textarea.inp{min-height:64px;resize:vertical}
+.gbtn{width:34px;height:34px;flex:0 0 34px;border-radius:50%;border:1px solid #35b873;background:#123c26;color:#6ee7a0;font-size:16px;cursor:pointer}
+.gbtn.filled{background:#35b873;color:#04140b}
+.xbtn{width:30px;height:30px;flex:0 0 30px;border-radius:50%;border:none;background:#3a1c22;color:#ff7b7b;cursor:pointer}
+.pbtn{width:34px;height:34px;flex:0 0 34px;border-radius:8px;border:1px solid #2c3648;background:#1b2331;color:#e7ecf3;cursor:pointer}
+.stat-num{width:64px;flex:0 0 64px;text-align:center;border-color:#c9a53f;color:#ffd968}
+.pgrid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.pth{width:72px;height:72px;border-radius:8px;border:2px solid #2c3648;background-size:cover;background-position:center;position:relative}
+.pth .del{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:none;background:#c33;color:#fff;cursor:pointer;font-size:12px}
+.addp{width:72px;height:72px;border:2px dashed #2c3648;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#8fa3b3;cursor:pointer;font-size:22px}
+.sec{margin:14px 0 4px;color:#9fd3ff;font-size:14px;font-weight:600}
+.btnrow{display:flex;gap:10px;margin-top:14px}
+.ok{flex:1;padding:11px;border:none;border-radius:10px;background:#35b873;color:#04140b;font-weight:700;cursor:pointer;font-size:15px}
+.dim{flex:1;padding:11px;border:1px solid #2c3648;border-radius:10px;background:transparent;color:#8fa3b3;cursor:pointer;font-size:15px}
+.dark{flex:1;padding:11px;border:1px solid #2c3648;border-radius:10px;background:#0d1220;color:#e7ecf3;cursor:pointer;font-size:15px}
+.warn{flex:1;padding:11px;border:1px solid #b3465a;border-radius:10px;background:transparent;color:#ff8a8a;cursor:pointer;font-size:15px}
+.vw{font-size:14px;line-height:1.45}
+.vw b{color:#9fd3ff}
+.vw img{max-width:100%;border-radius:8px;margin:4px 0}
+.tip{color:#5f7080;font-size:11px;margin-top:10px;text-align:center}
+.dn{color:#8fa3b3;font-size:12px}
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <h1>Карта истории</h1>
+  <div class="sub">Держи истории, персонажей и их связи под рукой</div>
+  <button class="mbtn" onclick="newStory()">Создать историю</button>
+  <button class="mbtn" onclick="openStories()">Продолжить историю</button>
+</div>
+
+<div id="app">
+  <div id="stage">
+    <div id="world">
+      <svg id="arrows"></svg>
+      <div id="objs"></div>
+    </div>
+  </div>
+  <div class="bar" id="topbar">
+    <button class="tbtn" onclick="backMenu()">☰</button>
+    <div class="sp"></div>
+    <button class="tbtn" onclick="pickBg()">🖼 Фон</button>
+    <button class="tbtn" onclick="newLoc()">⬜ Локация</button>
+  </div>
+  <div class="bar" id="rightbar">
+    <button class="rbtn" id="mArrow" onclick="setMode('arrow')">➤</button>
+    <button class="rbtn" id="mMove" onclick="setMode('move')">✥</button>
+  </div>
+  <button id="addchar" onclick="newChar()">＋</button>
+  <div id="zoombar">
+    <button class="rbtn" onclick="zoomStep(1.25)">＋</button>
+    <button class="rbtn" onclick="zoomStep(0.8)">－</button>
+  </div>
+  <div id="hint">Режим: перенос — тащи персонажей и локации</div>
+  <input type="file" id="bgfile" accept="image/*" style="display:none" onchange="bgPicked(this)">
+  <input type="file" id="locfile" accept="image/*" multiple style="display:none" onchange="anyPicked(this)">
+  <input type="file" id="charfile" accept="image/*" multiple style="display:none" onchange="anyPicked(this)">
+</div>
+
+<div class="ovl" id="ovl"><div class="dlg" id="dlg"></div></div>
+
+<script>
+'use strict';
+var DB_KEY='storymap_v3', DB=load(), cur=null, mode='move', EDIT=null;
+var zoom=1, panX=0, panY=0;
+var ptrs=new Map(), gesture=null, holdTimer=null, holdFired=false, moved=false;
+var tapC={id:null,t:0,n:0}, viewT=null, saveT=null, lockTaps=0;
+
+function load(){try{var d=JSON.parse(localStorage.getItem(DB_KEY));return (d&&d.stories)?d:{stories:{},cur:null}}catch(e){return {stories:{},cur:null}}}
+function save(){try{localStorage.setItem(DB_KEY,JSON.stringify(DB))}catch(e){alert('Память переполнена — удалите лишние фото или истории')}}
+function deb(){clearTimeout(saveT);saveT=setTimeout(save,500)}
+function uid(){return 'i'+Math.random().toString(36).slice(2,10)}
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+function snd(f){try{var A=window.AC2||(window.AC2=new (window.AudioContext||window.webkitAudioContext)());var o=A.createOscillator(),g=A.createGain();o.frequency.value=f||680;g.gain.value=.04;o.connect(g);g.connect(A.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,A.currentTime+.07);o.stop(A.currentTime+.08)}catch(e){}}
+function sndSave(){snd(660);setTimeout(function(){snd(880)},120)}
+
+function dlg(html){$('dlg').innerHTML=html;$('ovl').classList.add('show');resetPointers()}
+function closeDlg(){$('ovl').classList.remove('show');$('dlg').innerHTML='';lockTaps=Date.now()+800;resetPointers()}
+function resetPointers(){ptrs.clear();gesture=null;clearHold();holdFired=false}
+var askCB=null;
+function ask(title,val,cb){askCB=cb;dlg('<h3>'+esc(title)+'</h3><input class="inp" id="askIn" value="'+esc(val||'')+'"><div class="btnrow"><button class="dim" onclick="closeDlg()">Отмена</button><button class="ok" onclick="askOk()">ОК</button></div>');var i=$('askIn');i.focus();i.onkeydown=function(e){if(e.key==='Enter')askOk()}}
+function askOk(){var v=$('askIn').value,cb=askCB;askCB=null;closeDlg();if(cb)cb(v)}
+var confirmCB=null;
+function askConfirm(text,cb){confirmCB=cb;dlg('<h3>'+esc(text)+'</h3><div class="btnrow"><button class="dim" onclick="closeDlg()">Нет</button><button class="ok" onclick="confirmOk()">Да</button></div>')}
+function confirmOk(){var cb=confirmCB;confirmCB=null;closeDlg();if(cb)cb()}
+var descCB=null;
+function askDesc(title,text,cb){descCB=cb;dlg('<h3>'+esc(title)+'</h3><textarea class="inp" id="descTa">'+esc(text||'')+'</textarea><div class="btnrow"><button class="dim" onclick="closeDlg()">Отмена</button><button class="ok" onclick="descOk()">Сохранить</button></div>')}
+function descOk(){var v=$('descTa').value,cb=descCB;descCB=null;closeDlg();if(cb)cb(v)}
+
+function newStory(){snd();ask('Название истории','',function(v){if(!v)return;var id=uid();DB.stories[id]={id:id,name:v,bg:'',chars:[],locs:[],rels:[]};DB.cur=id;save();openStory(id)})}
+function openStories(){snd();var keys=Object.keys(DB.stories),h='<h3>Продолжить историю</h3>';
+ if(!keys.length)h+='<p style="color:#8fa3b3">Пока нет ни одной истории.</p>';
+ keys.forEach(function(k){h+='<div class="row"><button class="inp" style="text-align:left;cursor:pointer" onclick="openStory(\''+k+'\')">'+esc(DB.stories[k].name)+'</button><button class="xbtn" onclick="delStory(\''+k+'\')">✕</button></div>'});
+ h+='<div class="btnrow"><button class="dim" onclick="closeDlg()">Назад</button></div>';dlg(h)}
+function openStory(k){snd();cur=DB.stories[k];if(!cur)return;DB.cur=k;save();closeDlg();$('menu').style.display='none';$('app').style.display='block';centerCam();applyView()}
+function delStory(k){askConfirm('Удалить историю «'+DB.stories[k].name+'»?',function(){delete DB.stories[k];if(DB.cur===k)DB.cur=null;save();openStories()})}
+function backMenu(){snd();$('app').style.display='none';$('menu').style.display='flex'}
+
+function centerCam(){panX=(innerWidth-6000*zoom)/2;panY=(innerHeight-6000*zoom)/2;camApply()}
+function camApply(){$('world').style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')'}
+function s2w(sx,sy){return {x:(sx-panX)/zoom,y:(sy-panY)/zoom}}
+function zoomStep(k){var cx=innerWidth/2,cy=innerHeight/2,wx=(cx-panX)/zoom,wy=(cy-panY)/zoom;zoom=Math.min(3,Math.max(.25,zoom*k));panX=cx-wx*zoom;panY=cy-wy*zoom;camApply();snd()}
+
+function applyView(){var w=$('world');if(cur.bg){w.style.backgroundImage='url('+cur.bg+')';w.style.backgroundSize='cover'}else{w.style.backgroundImage='';w.style.backgroundColor='#1a2230'}render()}
+function pickBg(){$('bgfile').click()}
+function bgPicked(inp){if(!inp.files.length)return;var r=new FileReader();r.onload=function(){cur.bg=r.result;save();applyView()};r.readAsDataURL(inp.files[0]);inp.value=''}
+
+function charById(id){for(var i=0;i<cur.chars.length;i++)if(cur.chars[i].id===id)return cur.chars[i];return null}
+function locById(id){for(var i=0;i<cur.locs.length;i++)if(cur.locs[i].id===id)return cur.locs[i];return null}
+function relById(id){for(var i=0;i<cur.rels.length;i++)if(cur.rels[i].id===id)return cur.rels[i];return null}
+function E(){if(!EDIT||!cur)return null;return EDIT.type==='char'?charById(EDIT.id):locById(EDIT.id)}
+
+function render(){
+ var o=$('objs');o.innerHTML='';
+ cur.chars.forEach(function(c){o.appendChild(charEl(c))});
+ cur.locs.forEach(function(l){o.appendChild(locEl(l))});
+ renderArrows();
+}
+function charEl(c){
+ var d=document.createElement('div');d.className='char';d.style.left=c.x+'px';d.style.top=c.y+'px';d.dataset.id=c.id;
+ if(c.photos&&c.photos.length)d.style.backgroundImage='url('+c.photos[0]+')';
+ else d.textContent=(c.name||'?').charAt(0).toUpperCase();
+ var n=document.createElement('div');n.className='cname';n.textContent=c.name||'Без имени';d.appendChild(n);
+ return d;
+}
+function locEl(l){
+ var d=document.createElement('div');d.className='loc-card';d.style.left=l.x+'px';d.style.top=l.y+'px';d.dataset.id=l.id;
+ if(l.photos&&l.photos.length)d.style.backgroundImage='url('+l.photos[0]+')';
+ var n=document.createElement('div');n.className='lname';n.textContent=l.name||'Локация';d.appendChild(n);
+ return d;
+}
+function renderArrows(){
+ var svg=$('arrows');svg.setAttribute('width',6000);svg.setAttribute('height',6000);
+ svg.innerHTML='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#57a6ff"/></marker></defs>';
+ var byPair={};
+ cur.rels.forEach(function(r){var key=r.a<r.b?r.a+'|'+r.b:r.b+'|'+r.a;(byPair[key]=byPair[key]||[]).push(r)});
+ cur.rels.forEach(function(r){
+  var a=charById(r.a),b=charById(r.b);if(!a||!b)return;
+  var key=r.a<r.b?r.a+'|'+r.b:r.b+'|'+r.a;var idx=byPair[key].indexOf(r);
+  var ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+  ln.setAttribute('x1',a.x);ln.setAttribute('y1',a.y);ln.setAttribute('x2',b.x);ln.setAttribute('y2',b.y);
+  ln.setAttribute('stroke','#57a6ff');ln.setAttribute('stroke-width','3');
+  ln.setAttribute('marker-end','url(#ah)');svg.appendChild(ln);
+  var hit=document.createElementNS('http://www.w3.org/2000/svg','line');
+  hit.setAttribute('x1',a.x);hit.setAttribute('y1',a.y);hit.setAttribute('x2',b.x);hit.setAttribute('y2',b.y);
+  hit.setAttribute('stroke','transparent');hit.setAttribute('stroke-width','18');
+  hit.style.pointerEvents='stroke';hit.dataset.rid=r.id;svg.appendChild(hit);
+  var so=(a.id<b.id)?a:b, eo=(a.id<b.id)?b:a;
+  var mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=eo.x-so.x,dy=eo.y-so.y,len=Math.sqrt(dx*dx+dy*dy);
+  var nx,ny;
+  if(len>2){nx=-dy/len;ny=dx/len}else{var an=idx*2.4+1;nx=Math.cos(an);ny=Math.sin(an)}
+  var off=(Math.floor(idx/2)+1)*30*(idx%2?-1:1);
+  var lb=document.createElement('div');lb.className='arrow-label';lb.dataset.rid=r.id;
+  lb.style.left=(mx+nx*off)+'px';lb.style.top=(my+ny*off)+'px';
+  lb.textContent=r.label||'—';svg.appendChild(lb);
+ });
+}
+
+function setMode(m){snd();mode=m;$('mArrow').classList.toggle('active',m==='arrow');$('mMove').classList.toggle('active',m==='move');$('hint').textContent=m==='arrow'?'Режим: стрелки — веди палец от одного персонажа к другому':'Режим: перенос — тащи персонажей и локации, палец по пустому месту двигает карту'}
+
+function clearHold(){if(holdTimer){clearTimeout(holdTimer);holdTimer=null}}
+function pinchPts(){var a=[];ptrs.forEach(function(p){a.push(p)});return a}
+
+var stage=$('stage');
+stage.addEventListener('pointerdown',onDown);
+stage.addEventListener('pointermove',onMove);
+stage.addEventListener('pointerup',onUp);
+stage.addEventListener('pointercancel',onUp);
+
+function onDown(e){
+ holdFired=false;moved=false;
+ try{stage.setPointerCapture(e.pointerId)}catch(err){}
+ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});
+ clearHold();
+ if(ptrs.size===2){
+  var a=pinchPts();
+  gesture={type:'pinch',d0:Math.sqrt(Math.pow(a[0].x-a[1].x,2)+Math.pow(a[0].y-a[1].y,2))||1,z0:zoom,
+   mx:(a[0].x+a[1].x)/2,my:(a[0].y+a[1].y)/2};
+  gesture.wx=(gesture.mx-panX)/zoom;gesture.wy=(gesture.my-panY)/zoom;
+  tempClear();return;
+ }
+ var cc=e.target.closest?e.target.closest('.char'):null;
+ var lc=e.target.closest?e.target.closest('.loc-card'):null;
+ var lbl=e.target.closest?e.target.closest('.arrow-label'):null;
+ if(cc){
+  var c=charById(cc.dataset.id);if(!c){gesture={type:'pan'};return}
+  if(mode==='arrow'){gesture={type:'arrow',from:c.id}}
+  else{var w=s2w(e.clientX,e.clientY);gesture={type:'drag',kind:'char',id:c.id,ox:c.x-w.x,oy:c.y-w.y,el:cc}}
+  holdTimer=setTimeout(function(){holdTimer=null;holdFired=true;askConfirm('Удалить персонажа «'+(c.name||'Без имени')+'»?',function(){delChar(c.id)})},5000);
+  return;
+ }
+ if(lc){
+  var l=locById(lc.dataset.id);if(!l){gesture={type:'pan'};return}
+  if(mode==='arrow'){gesture={type:'none'};return}
+  var w2=s2w(e.clientX,e.clientY);gesture={type:'drag',kind:'loc',id:l.id,ox:l.x-w2.x,oy:l.y-w2.y,el:lc};
+  holdTimer=setTimeout(function(){holdTimer=null;holdFired=true;askConfirm('Удалить локацию «'+(l.name||'Локация')+'»?',function(){cur.locs=cur.locs.filter(function(x){return x.id!==l.id});save();render();closeDlg()})},5000);
+  return;
+ }
+ if(lbl){gesture={type:'rel',id:lbl.dataset.rid};return}
+ if(e.target.tagName==='line'&&e.target.dataset.rid){gesture={type:'rel',id:e.target.dataset.rid};return}
+ gesture={type:'pan'};
+}
+function onMove(e){
+ if(!ptrs.has(e.pointerId))return;
+ var p=ptrs.get(e.pointerId);
+ var dx=e.clientX-p.x,dy=e.clientY-p.y;
+ if(Math.sqrt(Math.pow(e.clientX-p.sx,2)+Math.pow(e.clientY-p.sy,2))>12){moved=true;clearHold()}
+ p.x=e.clientX;p.y=e.clientY;
+ if(ptrs.size>=2&&gesture&&gesture.type==='pinch'){
+  var a=pinchPts();var d=Math.sqrt(Math.pow(a[0].x-a[1].x,2)+Math.pow(a[0].y-a[1].y,2))||1;
+  var m={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};
+  zoom=Math.min(3,Math.max(.25,gesture.z0*d/gesture.d0));
+  panX=m.x-gesture.wx*zoom;panY=m.y-gesture.wy*zoom;camApply();return;
+ }
+ if(!gesture)return;
+ if(gesture.type==='pan'){panX+=dx;panY+=dy;camApply();return}
+ if(gesture.type==='arrow'){tempLine(gesture.from,e.clientX,e.clientY);return}
+ if(gesture.type==='drag'&&gesture.el){
+  var w=s2w(e.clientX,e.clientY);
+  var nx=Math.max(0,Math.min(6000,w.x-gesture.ox)),ny=Math.max(0,Math.min(6000,w.y-gesture.oy));
+  var o=gesture.kind==='char'?charById(gesture.id):locById(gesture.id);
+  if(o){o.x=nx;o.y=ny}
+  gesture.el.style.left=nx+'px';gesture.el.style.top=ny+'px';
+  if(gesture.kind==='char')renderArrows();
+ }
+}
+function onUp(e){
+ clearHold();
+ var p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
+ if(!p)return;
+ if(ptrs.size===1){if(gesture&&gesture.type==='pinch'){gesture={type:'pan'};var rp=pinchPts()[0];if(rp){rp.sx=rp.x;rp.sy=rp.y}}return}
+ if(!gesture)return;
+ var g=gesture;gesture=null;
+ var tot=Math.sqrt(Math.pow(e.clientX-p.sx,2)+Math.pow(e.clientY-p.sy,2));
+ if(g.type==='arrow'){ if(tot>14){endArrow(e.clientX,e.clientY,g.from)} else {tempClear()} return }
+ if(tot>14||holdFired){
+  if(g.type==='drag')save();
+  return;
+ }
+ var t=e.target;
+ if(g.type==='rel'){openRelModal(g.id);return}
+ var cc=t.closest?t.closest('.char'):null;
+ var lc=t.closest?t.closest('.loc-card'):null;
+ var lbl=t.closest?t.closest('.arrow-label'):null;
+ if(cc){tapChar(cc.dataset.id);return}
+ if(lc){openViewLoc(locById(lc.dataset.id));return}
+ if(lbl){openRelModal(lbl.dataset.rid);return}
+}
+function tapChar(id){
+ if(Date.now()<lockTaps)return;
+ var now=Date.now();
+ if(tapC.id===id&&now-tapC.t<700){tapC.n++;tapC.t=now}else{tapC.n=1;tapC.t=now;tapC.id=id}
+ clearTimeout(viewT);
+ if(tapC.n>=3){tapC.n=0;openCharEditor(charById(id));return}
+ viewT=setTimeout(function(){openViewChar(charById(id))},380);
+}
+function tempLine(fromId,cx,cy){
+ tempClear();
+ var a=charById(fromId);if(!a)return;
+ var w=s2w(cx,cy);
+ var l=document.createElementNS('http://www.w3.org/2000/svg','line');
+ l.id='tempL';l.setAttribute('x1',a.x);l.setAttribute('y1',a.y);l.setAttribute('x2',w.x);l.setAttribute('y2',w.y);
+ l.setAttribute('stroke','#ffd968');l.setAttribute('stroke-dasharray','8 6');l.setAttribute('stroke-width','3');
+ $('arrows').appendChild(l);
+}
+function tempClear(){var t=$('tempL');if(t&&t.parentNode)t.parentNode.removeChild(t)}
+function endArrow(cx,cy,fromId){
+ tempClear();
+ var best=null,bd=70;
+ cur.chars.forEach(function(c){if(c.id===fromId)return;var sx=c.x*zoom+panX,sy=c.y*zoom+panY;var d=Math.sqrt(Math.pow(cx-sx,2)+Math.pow(cy-sy,2));if(d<bd){bd=d;best=c}});
+ if(best){var r={id:uid(),a:fromId,b:best.id,label:''};cur.rels.push(r);save();render();openRelModal(r.id)}
+}
+function openRelModal(id){snd();var r=relById(id);if(!r)return;
+ dlg('<h3>Отношение</h3><input class="inp" id="relIn" value="'+esc(r.label)+'" placeholder="Например: сестра"><div class="btnrow"><button class="warn" onclick="relDel(\''+id+'\')">Удалить</button><button class="ok" onclick="relSave(\''+id+'\')">Сохранить</button></div>')}
+function relSave(id){var r=relById(id);if(!r)return;r.label=$('relIn').value;save();sndSave();closeDlg();render()}
+function relDel(id){cur.rels=cur.rels.filter(function(x){return x.id!==id});save();closeDlg();render()}
+
+function newChar(){snd();var w=s2w(innerWidth/2,innerHeight/2);
+ var c={id:uid(),name:'',race:'',raceDesc:'',gender:'',personality:'',photos:[],stats:[],gear:[],inv:[],skills:[],abil:[],titles:[],history:'',x:w.x,y:w.y};
+ cur.chars.push(c);save();openCharEditor(c)}
+function delChar(id){cur.chars=cur.chars.filter(function(c){return c.id!==id});cur.rels=cur.rels.filter(function(r){return r.a!==id&&r.b!==id});save();render();closeDlg()}
+function delCharNow(){var id=EDIT.id;askConfirm('Удалить персонажа?',function(){delChar(id)})}
+
+function secView(title,list,isStats){
+ if(!list||!list.length)return '';
+ var h='<div class="sec">'+esc(title)+'</div>';
+ list.forEach(function(it){h+='<div class="stitem"><span>'+esc(it.name||'')+(isStats&&it.val?' — '+esc(it.val):'')+'</span>'+(it.desc?'<span class="dn">'+esc(it.desc)+'</span>':'')+'</div>'});
+ return h;
+}
+function openViewChar(c){
+ snd();if(!c)return;
+ var h='<h3>'+esc(c.name||'Без имени')+'</h3>';
+ (c.photos||[]).forEach(function(p){h+='<img src="'+p+'">'});
+ h+='<p><b>Раса:</b> '+esc(c.race||'—')+(c.raceDesc?'<br><span class="dn">'+esc(c.raceDesc)+'</span>':'')+'</p>';
+ h+='<p><b>Пол:</b> '+esc(c.gender||'—')+'</p>';
+ if(c.personality)h+='<p><b>Характер:</b> '+esc(c.personality)+'</p>';
+ h+=secView('Характеристики',c.stats,true);
+ h+=secView('Снаряжение',c.gear);
+ h+=secView('Инвентарь',c.inv);
+ h+=secView('Навыки',c.skills);
+ h+=secView('Способности',c.abil);
+ h+=secView('Титулы',c.titles);
+ if(c.history)h+='<p><b>История:</b> '+esc(c.history)+'</p>';
+ h+='<div class="tip">Три быстрых тапа по аватару — редактирование</div>';
+ h+='<div class="btnrow"><button class="dim" onclick="closeDlg()">Закрыть</button></div>';
+ dlg(h);
+}
+function listSection(t,k){return '<div class="sec">'+t+' <button class="pbtn" style="width:26px;height:26px;vertical-align:middle" onclick="addList(\''+k+'\')">＋</button></div><div id="L_'+k+'"></div>'}
+function addList(k){var c=E();if(!c)return;c[k].push({name:'',desc:''});renderList(k);deb()}
+function listSet(k,i,f,v){var c=E();if(!c)return;c[k][i][f]=v;deb()}
+function listDesc(k,i){var c=E();var it=c[k][i];askDesc('Описание',it.desc,function(v){it.desc=v;deb();reopen()})}
+function listDel(k,i){var c=E();c[k].splice(i,1);renderList(k);deb()}
+function renderList(k){var c=E();var box=$('L_'+k);if(!box)return;var h='';
+ c[k].forEach(function(it,i){
+  h+='<div class="row"><input class="inp" value="'+esc(it.name)+'" placeholder="Название" oninput="listSet(\''+k+'\','+i+',\'name\',this.value)"><button class="gbtn'+(it.desc?' filled':'')+'" onclick="listDesc(\''+k+'\','+i+')">＋</button><button class="xbtn" onclick="listDel(\''+k+'\','+i+')">✕</button></div>';
+  if(it.desc)h+='<div class="dn" style="margin:-4px 0 6px 100px">'+esc(it.desc)+'</div>';
+ });
+ box.innerHTML=h;
+}
+function addStat(){var c=E();if(!c)return;c.stats.push({name:'',val:'',desc:''});renderStats();deb()}
+function statSet(i,f,v){var c=E();c.stats[i][f]=v;deb()}
+function statDesc(i){var c=E();var s=c.stats[i];askDesc('Описание',s.desc,function(v){s.desc=v;deb();reopen()})}
+function statDel(i){var c=E();c.stats.splice(i,1);renderStats();deb()}
+function renderStats(){var c=E();var box=$('eStats');if(!box)return;var h='';
+ c.stats.forEach(function(s,i){
+  h+='<div class="row"><input class="inp" style="flex:2" placeholder="Название" value="'+esc(s.name)+'" oninput="statSet('+i+',\'name\',this.value)"><input class="inp stat-num" placeholder="0" value="'+esc(s.val)+'" oninput="statSet('+i+',\'val\',this.value)"><button class="gbtn'+(s.desc?' filled':'')+'" onclick="statDesc('+i+')">＋</button><button class="xbtn" onclick="statDel('+i+')">✕</button></div>';
+  if(s.desc)h+='<div class="dn" style="margin:-4px 0 6px 8px">'+esc(s.desc)+'</div>';
+ });
+ box.innerHTML=h;
+}
+function renderPhotos(){var c=E();var g=$('phGrid');if(!g)return;var h='';
+ (c.photos||[]).forEach(function(p,i){h+='<div class="pth" style="background-image:url('+p+')"><button class="del" onclick="photoDel('+i+')">✕</button></div>'});
+ h+='<div class="addp" onclick="pickPhotos()">＋</div>';g.innerHTML=h;
+}
+function pickPhotos(){(EDIT.type==='char'?$('charfile'):$('locfile')).click()}
+function anyPicked(inp){var c=E();if(!c)return;var fs=[].slice.call(inp.files);
+ fs.forEach(function(f){var r=new FileReader();r.onload=function(){c.photos.push(r.result);renderPhotos();deb()};r.readAsDataURL(f)});
+ inp.value=''}
+function photoDel(i){var c=E();c.photos.splice(i,1);renderPhotos();deb()}
+function editField(f,v){var c=E();if(!c)return;c[f]=v;deb()}
+function editRace(){var c=E();askDesc('Описание расы',c.raceDesc,function(v){c.raceDesc=v;deb();reopen()})}
+function editHistory(){var c=E();askDesc('История персонажа',c.history,function(v){c.history=v;deb();reopen()})}
+function reopen(){var c=E();if(!c){closeDlg();return}if(EDIT.type==='char')openCharEditor(c);else openLocEditor(c)}
+function openCharEditor(c){
+ snd();EDIT={type:'char',id:c.id};
+ var h='<h3>Персонаж</h3>';
+ h+='<div class="pgrid" id="phGrid"></div>';
+ h+='<div class="row"><span class="lbl">Добавить фото</span><button class="pbtn" onclick="pickPhotos()">＋</button></div>';
+ h+='<div class="row"><span class="lbl">Имя</span><input class="inp" value="'+esc(c.name)+'" oninput="editField(\'name\',this.value)"></div>';
+ h+='<div class="row"><span class="lbl">Раса</span><input class="inp" value="'+esc(c.race)+'" oninput="editField(\'race\',this.value)"><button class="gbtn'+(c.raceDesc?' filled':'')+'" id="eRaceB" onclick="editRace()">＋</button></div>';
+ h+='<div class="row"><span class="lbl">Пол</span><input class="inp" value="'+esc(c.gender)+'" oninput="editField(\'gender\',this.value)"></div>';
+ h+='<div class="row" style="align-items:flex-start"><span class="lbl">Характер</span><textarea class="inp" oninput="editField(\'personality\',this.value)">'+esc(c.personality)+'</textarea></div>';
+ h+='<div class="sec">Характеристики <button class="pbtn" style="width:26px;height:26px;vertical-align:middle" onclick="addStat()">＋</button></div><div id="eStats"></div>';
+ h+=listSection('Снаряжение','gear')+listSection('Инвентарь','inv')+listSection('Навыки','skills')+listSection('Способности','abil')+listSection('Титулы','titles');
+ h+='<button class="dark" style="width:100%;margin-top:12px" onclick="editHistory()">История</button>';
+ h+='<div class="btnrow"><button class="warn" onclick="delCharNow()">Удалить</button><button class="ok" onclick="saveChar()">Сохранить</button></div>';
+ dlg(h);renderPhotos();renderStats();['gear','inv','skills','abil','titles'].forEach(renderList);
+}
+function saveChar(){save();sndSave();closeDlg();render()}
+function newLoc(){snd();var w=s2w(innerWidth/2,innerHeight/2);
+ var l={id:uid(),name:'',desc:'',photos:[],x:w.x,y:w.y};
+ cur.locs.push(l);save();openLocEditor(l)}
+function openLocEditor(l){
+ snd();EDIT={type:'loc',id:l.id};
+ var h='<h3>Локация</h3><div class="pgrid" id="phGrid"></div>';
+ h+='<div class="row"><span class="lbl">Добавить фото</span><button class="pbtn" onclick="pickPhotos()">＋</button></div>';
+ h+='<div class="row"><span class="lbl">Название</span><input class="inp" value="'+esc(l.name)+'" oninput="editField(\'name\',this.value)"></div>';
+ h+='<div class="row" style="align-items:flex-start"><span class="lbl">Описание</span><textarea class="inp" oninput="editField(\'desc\',this.value)">'+esc(l.desc)+'</textarea></div>';
+ h+='<div class="btnrow"><button class="warn" onclick="delLocNow()">Удалить</button><button class="ok" onclick="saveLoc()">Сохранить</button></div>';
+ dlg(h);renderPhotos();
+}
+function saveLoc(){save();sndSave();closeDlg();render()}
+function delLocNow(){var id=EDIT.id;askConfirm('Удалить локацию?',function(){cur.locs=cur.locs.filter(function(x){return x.id!==id});save();render();closeDlg()})}
+function openViewLoc(l){
+ snd();if(!l)return;
+ var h='<h3>'+esc(l.name||'Локация')+'</h3>';
+ (l.photos||[]).forEach(function(p){h+='<img src="'+p+'">'});
+ if(l.desc)h+='<p>'+esc(l.desc)+'</p>';
+ h+='<div class="btnrow"><button class="dim" onclick="closeDlg()">Закрыть</button><button class="ok" onclick="openLocEditor(\''+l.id+'\')">Редактировать</button></div>';
+ dlg(h);
+}
+
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;
+ var m=$('menu');if(!m||$('instBtn'))return;
+ var b=document.createElement('button');b.id='instBtn';b.className='mbtn';
+ b.textContent='📲 Установить приложение';
+ b.onclick=function(){if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt=null;b.remove()};
+ m.appendChild(b)});
+
+if(DB.cur&&DB.stories[DB.cur]){/* история сохранена — откроется по кнопке «Продолжить» */}
+</script>
+</body>
+</html>
