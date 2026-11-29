@@ -6,7 +6,6 @@
 <meta name="theme-color" content="#12161f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.json">
 <title>Карта истории</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%2312161f'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%97%BA%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <link rel="manifest" href='data:application/manifest+json,{"name":"Карта истории","short_name":"Карта","start_url":".","display":"standalone","orientation":"portrait","background_color":"%2312161f","theme_color":"%2312161f"}'>
@@ -82,6 +81,7 @@ textarea.inp{min-height:64px;resize:vertical}
   <div id="stage">
     <div id="world">
       <svg id="arrows"></svg>
+      <div id="lbls"></div>
       <div id="objs"></div>
     </div>
   </div>
@@ -116,8 +116,9 @@ var ptrs=new Map(), gesture=null, holdTimer=null, holdFired=false, moved=false;
 var tapC={id:null,t:0,n:0}, viewT=null, saveT=null, lockTaps=0;
 
 function load(){try{var d=JSON.parse(localStorage.getItem(DB_KEY));return (d&&d.stories)?d:{stories:{},cur:null}}catch(e){return {stories:{},cur:null}}}
-function save(){try{localStorage.setItem(DB_KEY,JSON.stringify(DB))}catch(e){alert('Память переполнена — удалите лишние фото или истории')}}
+function save(){try{localStorage.setItem(DB_KEY,JSON.stringify(DB))}catch(e){alert('Не хватает места для сохранения. Самые тяжёлые — фотографии. Удалите часть фото у персонажей или историй и попробуйте снова')}}
 function deb(){clearTimeout(saveT);saveT=setTimeout(save,500)}
+function shrink(dataUrl,maxSide,q,cb){var img=new Image();img.onload=function(){var w=img.width,h=img.height,s=Math.min(1,maxSide/Math.max(w,h));var cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',q))};img.onerror=function(){cb(dataUrl)};img.src=dataUrl}
 function uid(){return 'i'+Math.random().toString(36).slice(2,10)}
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
@@ -154,7 +155,7 @@ function zoomStep(k){var cx=innerWidth/2,cy=innerHeight/2,wx=(cx-panX)/zoom,wy=(
 
 function applyView(){var w=$('world');if(cur.bg){w.style.backgroundImage='url('+cur.bg+')';w.style.backgroundSize='cover'}else{w.style.backgroundImage='';w.style.backgroundColor='#1a2230'}render()}
 function pickBg(){$('bgfile').click()}
-function bgPicked(inp){if(!inp.files.length)return;var r=new FileReader();r.onload=function(){cur.bg=r.result;save();applyView()};r.readAsDataURL(inp.files[0]);inp.value=''}
+function bgPicked(inp){if(!inp.files.length)return;var r=new FileReader();r.onload=function(){shrink(r.result,1600,0.8,function(sm){cur.bg=sm;save();applyView()})};r.readAsDataURL(inp.files[0]);inp.value=''}
 
 function charById(id){for(var i=0;i<cur.chars.length;i++)if(cur.chars[i].id===id)return cur.chars[i];return null}
 function locById(id){for(var i=0;i<cur.locs.length;i++)if(cur.locs[i].id===id)return cur.locs[i];return null}
@@ -182,6 +183,7 @@ function locEl(l){
 }
 function renderArrows(){
  var svg=$('arrows');svg.setAttribute('width',6000);svg.setAttribute('height',6000);
+ var lblLayer=$('lbls');if(lblLayer)lblLayer.innerHTML='';
  svg.innerHTML='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#57a6ff"/></marker></defs>';
  var byPair={};
  cur.rels.forEach(function(r){var key=r.a<r.b?r.a+'|'+r.b:r.b+'|'+r.a;(byPair[key]=byPair[key]||[]).push(r)});
@@ -203,7 +205,7 @@ function renderArrows(){
   var off=(Math.floor(idx/2)+1)*30*(idx%2?-1:1);
   var lb=document.createElement('div');lb.className='arrow-label';lb.dataset.rid=r.id;
   lb.style.left=(mx+nx*off)+'px';lb.style.top=(my+ny*off)+'px';
-  lb.textContent=r.label||'—';svg.appendChild(lb);
+  lb.textContent=r.label||'—';(lblLayer||document.body).appendChild(lb);
  });
 }
 
@@ -218,8 +220,9 @@ stage.addEventListener('pointermove',onMove);
 stage.addEventListener('pointerup',onUp);
 stage.addEventListener('pointercancel',onUp);
 
+var downTarget=null;
 function onDown(e){
- holdFired=false;moved=false;
+ downTarget=e.target;holdFired=false;moved=false;
  try{stage.setPointerCapture(e.pointerId)}catch(err){}
  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});
  clearHold();
@@ -288,7 +291,7 @@ function onUp(e){
   if(g.type==='drag')save();
   return;
  }
- var t=e.target;
+ var t=downTarget||e.target;
  if(g.type==='rel'){openRelModal(g.id);return}
  var cc=t.closest?t.closest('.char'):null;
  var lc=t.closest?t.closest('.loc-card'):null;
@@ -385,7 +388,7 @@ function renderPhotos(){var c=E();var g=$('phGrid');if(!g)return;var h='';
 }
 function pickPhotos(){(EDIT.type==='char'?$('charfile'):$('locfile')).click()}
 function anyPicked(inp){var c=E();if(!c)return;var fs=[].slice.call(inp.files);
- fs.forEach(function(f){var r=new FileReader();r.onload=function(){c.photos.push(r.result);renderPhotos();deb()};r.readAsDataURL(f)});
+ fs.forEach(function(f){var r=new FileReader();r.onload=function(){shrink(r.result,900,0.72,function(sm){c.photos.push(sm);renderPhotos();deb()})};r.readAsDataURL(f)});
  inp.value=''}
 function photoDel(i){var c=E();c.photos.splice(i,1);renderPhotos();deb()}
 function editField(f,v){var c=E();if(!c)return;c[f]=v;deb()}
@@ -440,6 +443,14 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();def
  m.appendChild(b)});
 
 if(DB.cur&&DB.stories[DB.cur]){/* история сохранена — откроется по кнопке «Продолжить» */}
+
+(function repairBigImages(){var jobs=0;function big(u){return typeof u==='string'&&u.indexOf('data:image')===0&&u.length>150000}
+ function collect(cb){var pend=0;function done(){if(--pend<=0)cb()}
+  for(var k in DB.stories){var s=DB.stories[k];
+   if(big(s.bg)){pend++;shrink(s.bg,1600,0.8,(function(st){return function(sm){st.bg=sm;done()}})(s))}
+   [].concat(s.chars||[],s.locs||[]).forEach(function(o){if(o.photos)for(var i=0;i<o.photos.length;i++){if(big(o.photos[i])){pend++;shrink(o.photos[i],900,0.72,(function(arr,j){return function(sm){arr[j]=sm;done()}})(o.photos,i))}}})
+  }if(pend===0)cb()}
+ collect(function(){save()})})();
 </script>
 </body>
 </html>
